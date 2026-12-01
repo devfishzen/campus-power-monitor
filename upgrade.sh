@@ -32,10 +32,13 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 echo "==> 构建镜像"
-docker compose build
-
-echo "==> 重启容器"
-docker compose up -d --force-recreate
+if grep -q './app:/app/app' docker-compose.yml; then
+  echo "检测到 app 代码挂载，跳过镜像构建"
+  docker compose up -d --no-build --force-recreate
+else
+  docker compose build
+  docker compose up -d --force-recreate
+fi
 
 echo "==> 等待服务就绪"
 ready=0
