@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import http.cookiejar
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,6 +50,8 @@ class EcodeProvider:
     def __init__(self, settings: Any) -> None:
         self.settings = settings
         self.base_url = (settings.ecode_base_url or DEFAULT_BASE).rstrip("/")
+        self.request_timeout = int(getattr(settings, "request_timeout", 60))
+        self.request_retries = max(1, int(getattr(settings, "request_retries", 3)))
 
     async def fetch(self) -> Reading:
         if not self.settings.ecode_account:
@@ -145,24 +148,36 @@ class EcodeProvider:
             params["command"] = command
 
         url = f"{self.base_url}{API_PATH}?{urllib.parse.urlencode(params)}"
-        request = urllib.request.Request(
-            url,
-            data=b"",
-            method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
 
-        try:
-            with opener.open(request, timeout=25) as response:
-                status = response.getcode()
-                raw = response.read().decode("utf-8", "replace")
-        except urllib.error.HTTPError as exc:
-            raise WanxiaoError(f"{method} 返回 HTTP {exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise WanxiaoError(f"请求 {method} 失败：{exc}") from exc
-
-        if status != 200:
-            raise WanxiaoError(f"{method} 返回 HTTP {status}")
+        last_error: Exception | None = None
+        raw = ""
+        for attempt in range(1, self.request_retries + 1):
+            request = urllib.request.Request(
+                url,
+                data=b"",
+                method="POST",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            try:
+                with opener.open(request, timeout=self.request_timeout) as response:
+                    status = response.getcode()
+                    raw = response.read().decode("utf-8", "replace")
+                if status != 200:
+                    raise WanxiaoError(f"{method} 返回 HTTP {status}")
+                break
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                if exc.code < 500 or attempt == self.request_retries:
+                    raise WanxiaoError(f"{method} 返回 HTTP {exc.code}") from exc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_error = exc
+                if attempt == self.request_retries:
+                    raise WanxiaoError(
+                        f"请求 {method} 失败（已重试 {attempt} 次）：{exc}"
+                    ) from exc
+            time.sleep(min(2 * attempt, 10))
+        else:
+            raise WanxiaoError(f"请求 {method} 失败：{last_error}")
 
         try:
             payload = json.loads(raw)

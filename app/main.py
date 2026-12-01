@@ -63,6 +63,7 @@ async def lifespan(_: FastAPI):
         max_instances=1,
         coalesce=True,
         misfire_grace_time=3600,
+        jitter=120,
     )
     scheduler.start()
     logger.info(

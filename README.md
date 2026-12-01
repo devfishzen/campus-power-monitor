@@ -108,6 +108,8 @@ docker compose up -d --build
 | `ECODE_CUSTOMERCODE` | 空 | 学校编号 |
 | `ECODE_ROOM` | 空 | 房间名 |
 | `ECODE_ROOMVERIFY` | 空 | 可选，直接指定房间 ID |
+| `REQUEST_TIMEOUT` | `60` | 单次请求超时（秒） |
+| `REQUEST_RETRIES` | `3` | 失败重试次数 |
 | `SMTP_HOST/PORT` | `smtp.qq.com:465` | QQ 邮箱 |
 | `SMTP_USER/PASS` | 空 | 邮箱 + 授权码 |
 | `MAIL_TO` | 空 | 收件人 |
@@ -188,6 +190,7 @@ scripts/
 | `响应里没有找到电表` | 房间号不对，或该房间只有水表 |
 | 邮件 535 | 授权码失效/服务未开/频率限制；重新生成 QQ 授权码，等 15–30 分钟再试 |
 | 收不到邮件 | 先跑 `python -m scripts.mailcheck`；查垃圾箱、QQ 邮箱提醒设置 |
+| 08:30 前后偶发超时 | 上游高峰期；已内置 60 秒超时 + 3 次重试，也可以把 `CHECK_CRON` 移到 09:00 |
 
 ## 免责声明
 

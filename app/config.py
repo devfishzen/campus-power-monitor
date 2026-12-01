@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     ecode_customercode: str = ""
     ecode_room: str = ""
     ecode_roomverify: str = ""
+    # 上游偶发超时：单次 60 秒，失败重试 3 次
+    request_timeout: int = 60
+    request_retries: int = 3
 
     # QQ 邮箱 SMTP
     smtp_host: str = "smtp.qq.com"
